@@ -1,0 +1,2489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ChemQuest — Chemical Reactions Puzzle Game</title>
+<style>
+/* ===========================
+   FONTS & BASE RESET
+   =========================== */
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Exo+2:ital,wght@0,300;0,400;0,600;0,700;1,400&display=swap');
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg-primary: #0a0e1a;
+  --bg-secondary: #0f1629;
+  --bg-card: #141e35;
+  --bg-panel: #1a2545;
+  --accent-cyan: #00f5ff;
+  --accent-green: #39ff14;
+  --accent-gold: #ffd700;
+  --accent-orange: #ff6b35;
+  --accent-purple: #bf5fff;
+  --accent-red: #ff3366;
+  --text-primary: #e8f4fd;
+  --text-secondary: #8ba3c7;
+  --border-glow: rgba(0,245,255,0.3);
+  --shadow-glow: 0 0 20px rgba(0,245,255,0.2);
+  --font-display: 'Orbitron', monospace;
+  --font-body: 'Exo 2', sans-serif;
+  --transition: 0.3s cubic-bezier(0.4,0,0.2,1);
+}
+
+body {
+  font-family: var(--font-body);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  min-height: 100vh;
+  overflow-x: hidden;
+  position: relative;
+}
+
+/* Animated background grid */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(0,245,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,245,255,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Floating particles */
+.particles { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.particle {
+  position: absolute;
+  border-radius: 50%;
+  animation: floatUp linear infinite;
+  opacity: 0;
+}
+@keyframes floatUp {
+  0% { transform: translateY(100vh) scale(0); opacity: 0; }
+  10% { opacity: 0.6; }
+  90% { opacity: 0.3; }
+  100% { transform: translateY(-20vh) scale(1); opacity: 0; }
+}
+
+/* ===========================
+   LAYOUT
+   =========================== */
+#app { position: relative; z-index: 1; min-height: 100vh; }
+
+.screen { display: none; min-height: 100vh; }
+.screen.active { display: flex; flex-direction: column; }
+
+/* ===========================
+   TOP BAR
+   =========================== */
+#topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 24px;
+  background: rgba(10,14,26,0.9);
+  border-bottom: 1px solid var(--border-glow);
+  backdrop-filter: blur(10px);
+  position: sticky; top: 0; z-index: 100;
+  gap: 12px; flex-wrap: wrap;
+}
+.topbar-brand {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  color: var(--accent-cyan);
+  text-shadow: 0 0 10px var(--accent-cyan);
+  letter-spacing: 2px;
+  white-space: nowrap;
+}
+.topbar-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.icon-btn {
+  width: 38px; height: 38px; border-radius: 8px;
+  border: 1px solid var(--border-glow);
+  background: rgba(0,245,255,0.05);
+  color: var(--accent-cyan);
+  cursor: pointer; font-size: 1rem;
+  display: flex; align-items: center; justify-content: center;
+  transition: var(--transition);
+}
+.icon-btn:hover { background: rgba(0,245,255,0.15); box-shadow: var(--shadow-glow); }
+
+#score-display {
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  color: var(--accent-gold);
+  background: rgba(255,215,0,0.1);
+  border: 1px solid rgba(255,215,0,0.3);
+  padding: 6px 14px; border-radius: 20px;
+  white-space: nowrap;
+}
+
+/* ===========================
+   BUTTONS
+   =========================== */
+.btn {
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 0.95rem;
+  padding: 12px 28px;
+  border-radius: 10px;
+  border: none; cursor: pointer;
+  transition: var(--transition);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  position: relative; overflow: hidden;
+}
+.btn::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: rgba(255,255,255,0.1);
+  opacity: 0; transition: var(--transition);
+}
+.btn:hover::after { opacity: 1; }
+
+.btn-primary {
+  background: linear-gradient(135deg, #00f5ff, #0080ff);
+  color: #0a0e1a;
+  box-shadow: 0 4px 20px rgba(0,245,255,0.3);
+}
+.btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(0,245,255,0.5); }
+
+.btn-secondary {
+  background: transparent;
+  border: 2px solid var(--accent-cyan);
+  color: var(--accent-cyan);
+}
+.btn-secondary:hover { background: rgba(0,245,255,0.1); }
+
+.btn-success {
+  background: linear-gradient(135deg, #39ff14, #00aa00);
+  color: #0a0e1a;
+  box-shadow: 0 4px 20px rgba(57,255,20,0.3);
+}
+
+.btn-danger {
+  background: linear-gradient(135deg, #ff3366, #aa0022);
+  color: white;
+}
+
+.btn-warning {
+  background: linear-gradient(135deg, #ffd700, #ff8c00);
+  color: #0a0e1a;
+}
+
+.btn-sm { padding: 8px 18px; font-size: 0.8rem; }
+.btn-lg { padding: 16px 36px; font-size: 1.1rem; }
+
+/* ===========================
+   HOME SCREEN
+   =========================== */
+#home-screen {
+  align-items: center; justify-content: center;
+  padding: 40px 20px; text-align: center;
+  background: radial-gradient(ellipse at 50% 0%, rgba(0,245,255,0.1) 0%, transparent 60%);
+}
+
+.home-logo {
+  font-family: var(--font-display);
+  font-size: clamp(2.5rem, 8vw, 5rem);
+  font-weight: 900;
+  background: linear-gradient(135deg, #00f5ff, #0080ff, #bf5fff);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+  text-shadow: none;
+  margin-bottom: 8px;
+  animation: pulseGlow 3s ease-in-out infinite;
+}
+@keyframes pulseGlow {
+  0%,100% { filter: drop-shadow(0 0 10px rgba(0,245,255,0.5)); }
+  50% { filter: drop-shadow(0 0 25px rgba(0,245,255,0.9)); }
+}
+
+.home-subtitle {
+  font-size: clamp(0.9rem, 2.5vw, 1.2rem);
+  color: var(--text-secondary);
+  margin-bottom: 40px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+}
+
+/* Beaker animation */
+.beaker-container {
+  display: flex; gap: 30px; justify-content: center;
+  margin-bottom: 40px; flex-wrap: wrap;
+}
+.beaker {
+  width: 70px; height: 90px;
+  border: 3px solid;
+  border-top: none;
+  border-radius: 0 0 15px 15px;
+  position: relative; overflow: hidden;
+  display: flex; align-items: flex-end;
+}
+.beaker::before {
+  content: '';
+  position: absolute; top: -10px; left: -10px;
+  width: calc(100% + 20px); height: 15px;
+  border: 3px solid currentColor;
+  border-radius: 4px;
+}
+.beaker-1 { color: #00f5ff; }
+.beaker-2 { color: #39ff14; }
+.beaker-3 { color: #ffd700; }
+.beaker-4 { color: #bf5fff; }
+.beaker-5 { color: #ff6b35; }
+
+.beaker-liquid {
+  width: 100%; border-radius: 0 0 12px 12px;
+  animation: bubbleUp 2s ease-in-out infinite;
+  position: relative;
+}
+.beaker-1 .beaker-liquid { height: 60%; background: linear-gradient(180deg, rgba(0,245,255,0.3), rgba(0,245,255,0.7)); }
+.beaker-2 .beaker-liquid { height: 75%; background: linear-gradient(180deg, rgba(57,255,20,0.3), rgba(57,255,20,0.7)); animation-delay: 0.4s; }
+.beaker-3 .beaker-liquid { height: 50%; background: linear-gradient(180deg, rgba(255,215,0,0.3), rgba(255,215,0,0.7)); animation-delay: 0.8s; }
+.beaker-4 .beaker-liquid { height: 65%; background: linear-gradient(180deg, rgba(191,95,255,0.3), rgba(191,95,255,0.7)); animation-delay: 1.2s; }
+.beaker-5 .beaker-liquid { height: 45%; background: linear-gradient(180deg, rgba(255,107,53,0.3), rgba(255,107,53,0.7)); animation-delay: 1.6s; }
+
+@keyframes bubbleUp {
+  0%,100% { transform: scaleY(1); }
+  50% { transform: scaleY(1.05); }
+}
+
+.bubble {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.4);
+  animation: rise 2s ease-in infinite;
+}
+@keyframes rise {
+  0% { bottom: 0; opacity: 0.8; transform: scale(1); }
+  100% { bottom: 100%; opacity: 0; transform: scale(0.3); }
+}
+
+.level-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px; max-width: 960px; width: 100%;
+  margin-bottom: 36px;
+}
+.level-card {
+  background: var(--bg-card);
+  border: 1px solid;
+  border-radius: 16px;
+  padding: 20px 16px;
+  cursor: pointer;
+  transition: var(--transition);
+  text-align: left;
+  position: relative; overflow: hidden;
+}
+.level-card::before {
+  content: '';
+  position: absolute; inset: 0;
+  opacity: 0; transition: var(--transition);
+}
+.level-card:hover { transform: translateY(-4px); }
+.level-card:hover::before { opacity: 1; }
+
+.level-card.lc1 { border-color: rgba(0,245,255,0.4); }
+.level-card.lc1::before { background: linear-gradient(135deg, rgba(0,245,255,0.1), transparent); }
+.level-card.lc2 { border-color: rgba(57,255,20,0.4); }
+.level-card.lc2::before { background: linear-gradient(135deg, rgba(57,255,20,0.1), transparent); }
+.level-card.lc3 { border-color: rgba(255,215,0,0.4); }
+.level-card.lc3::before { background: linear-gradient(135deg, rgba(255,215,0,0.1), transparent); }
+.level-card.lc4 { border-color: rgba(191,95,255,0.4); }
+.level-card.lc4::before { background: linear-gradient(135deg, rgba(191,95,255,0.1), transparent); }
+.level-card.lc5 { border-color: rgba(255,107,53,0.4); }
+.level-card.lc5::before { background: linear-gradient(135deg, rgba(255,107,53,0.1), transparent); }
+
+.level-num {
+  font-family: var(--font-display);
+  font-size: 0.7rem; letter-spacing: 2px;
+  color: var(--text-secondary); margin-bottom: 6px;
+}
+.level-name {
+  font-weight: 700; font-size: 0.95rem;
+  margin-bottom: 8px; line-height: 1.3;
+}
+.level-icon { font-size: 1.8rem; margin-bottom: 8px; }
+.level-stars { color: var(--accent-gold); font-size: 0.9rem; }
+
+.home-actions { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+
+/* ===========================
+   MODAL / OVERLAY
+   =========================== */
+.modal-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,0.85);
+  z-index: 1000;
+  align-items: center; justify-content: center;
+  padding: 20px; backdrop-filter: blur(6px);
+}
+.modal-overlay.open { display: flex; }
+.modal-box {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-glow);
+  border-radius: 20px;
+  padding: 32px;
+  max-width: 600px; width: 100%;
+  max-height: 85vh; overflow-y: auto;
+  box-shadow: 0 0 60px rgba(0,245,255,0.2);
+  position: relative;
+}
+.modal-title {
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  color: var(--accent-cyan);
+  margin-bottom: 20px;
+  letter-spacing: 2px;
+}
+.modal-close {
+  position: absolute; top: 16px; right: 16px;
+  background: none; border: none; color: var(--text-secondary);
+  font-size: 1.4rem; cursor: pointer;
+  transition: var(--transition);
+}
+.modal-close:hover { color: var(--accent-red); }
+
+/* ===========================
+   GAME SCREEN COMMON
+   =========================== */
+.game-content {
+  flex: 1; padding: 24px;
+  max-width: 1100px; margin: 0 auto; width: 100%;
+}
+
+.level-header {
+  text-align: center; margin-bottom: 28px;
+}
+.level-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.2rem, 4vw, 1.8rem);
+  color: var(--accent-cyan);
+  letter-spacing: 2px;
+  margin-bottom: 8px;
+}
+.level-instructions {
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+  max-width: 600px; margin: 0 auto;
+  line-height: 1.6;
+}
+
+/* Progress bar */
+.progress-bar {
+  width: 100%; height: 6px;
+  background: rgba(255,255,255,0.1);
+  border-radius: 3px; margin-bottom: 24px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent-cyan), var(--accent-purple));
+  border-radius: 3px;
+  transition: width 0.5s ease;
+}
+
+/* ===========================
+   DRAG & DROP CARDS
+   =========================== */
+.drag-card {
+  background: var(--bg-card);
+  border: 2px solid rgba(255,255,255,0.15);
+  border-radius: 12px;
+  padding: 12px 16px;
+  cursor: grab;
+  transition: var(--transition);
+  user-select: none;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: center;
+  position: relative;
+}
+.drag-card:hover { border-color: var(--accent-cyan); box-shadow: 0 0 15px rgba(0,245,255,0.2); transform: scale(1.02); }
+.drag-card.dragging { opacity: 0.4; transform: scale(0.95); cursor: grabbing; }
+.drag-card.correct { border-color: var(--accent-green); background: rgba(57,255,20,0.1); }
+.drag-card.incorrect { border-color: var(--accent-red); background: rgba(255,51,102,0.1); animation: shake 0.4s ease; }
+
+@keyframes shake {
+  0%,100% { transform: translateX(0); }
+  25% { transform: translateX(-8px); }
+  75% { transform: translateX(8px); }
+}
+
+.drop-zone {
+  background: rgba(255,255,255,0.03);
+  border: 2px dashed rgba(255,255,255,0.2);
+  border-radius: 14px;
+  min-height: 100px;
+  padding: 12px;
+  transition: var(--transition);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.drop-zone.drag-over { border-color: var(--accent-cyan); background: rgba(0,245,255,0.05); box-shadow: 0 0 20px rgba(0,245,255,0.15); }
+.drop-zone.correct-zone { border-color: var(--accent-green); background: rgba(57,255,20,0.05); }
+
+.zone-label {
+  font-family: var(--font-display);
+  font-size: 0.7rem;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+  opacity: 0.8;
+}
+
+/* ===========================
+   LEVEL 1 — MATCHING
+   =========================== */
+#l1-source-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 10px; margin-bottom: 28px;
+}
+#l1-drop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 14px;
+}
+.l1-zone-header {
+  font-family: var(--font-display);
+  font-size: 0.65rem;
+  letter-spacing: 2px;
+  padding: 6px 10px;
+  border-radius: 6px 6px 0 0;
+  text-align: center; font-weight: 700;
+}
+.l1-zone {
+  border-radius: 0 0 12px 12px;
+}
+
+/* ===========================
+   LEVEL 2 — LAB
+   =========================== */
+.lab-container {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px; align-items: start;
+}
+@media(max-width:640px) { .lab-container { grid-template-columns: 1fr; } }
+
+.lab-substances {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+}
+.substance-card {
+  background: var(--bg-card);
+  border: 2px solid rgba(255,255,255,0.2);
+  border-radius: 12px;
+  padding: 14px 10px;
+  cursor: grab;
+  text-align: center;
+  transition: var(--transition);
+  font-size: 0.85rem; font-weight: 600;
+}
+.substance-card:hover { border-color: var(--accent-purple); box-shadow: 0 0 15px rgba(191,95,255,0.3); }
+
+.reaction-chamber {
+  background: rgba(0,0,0,0.4);
+  border: 2px dashed rgba(0,245,255,0.3);
+  border-radius: 20px;
+  min-height: 280px;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  padding: 20px; text-align: center;
+  position: relative; overflow: hidden;
+  transition: var(--transition);
+}
+.reaction-chamber.drag-over { border-color: var(--accent-cyan); background: rgba(0,245,255,0.05); }
+
+.chamber-slot {
+  width: 100%; padding: 12px;
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 10px;
+  margin-bottom: 10px;
+  min-height: 50px;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.plus-sign {
+  font-size: 1.8rem; color: var(--accent-cyan);
+  margin: 6px 0; opacity: 0.6;
+}
+
+#react-btn {
+  margin-top: 12px;
+}
+
+/* Reaction animation */
+.reaction-anim {
+  width: 100%; min-height: 100px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 2rem; position: relative;
+}
+.bubble-anim {
+  display: inline-block;
+  width: 12px; height: 12px;
+  border-radius: 50%;
+  background: var(--accent-cyan);
+  margin: 3px;
+  animation: bubblePop 0.8s ease-out forwards;
+}
+@keyframes bubblePop {
+  0% { transform: scale(0) translateY(0); opacity: 1; }
+  100% { transform: scale(1.5) translateY(-60px); opacity: 0; }
+}
+
+/* ===========================
+   LEVEL 3 — GROUPING
+   =========================== */
+#l3-layout {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  gap: 20px;
+}
+@media(max-width:640px) { #l3-layout { grid-template-columns: 1fr; } }
+
+#l3-item-bank {
+  display: flex; flex-direction: column; gap: 8px;
+}
+#l3-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 14px;
+}
+.l3-group {
+  background: rgba(0,0,0,0.3);
+  border: 2px dashed rgba(255,255,255,0.2);
+  border-radius: 14px;
+  padding: 14px 10px;
+  min-height: 120px;
+  transition: var(--transition);
+}
+.l3-group.drag-over { border-color: var(--accent-gold); background: rgba(255,215,0,0.05); }
+.l3-group-title {
+  font-family: var(--font-display);
+  font-size: 0.65rem;
+  letter-spacing: 2px;
+  color: var(--accent-gold);
+  margin-bottom: 10px; text-align: center;
+}
+.l3-items-container { display: flex; flex-direction: column; gap: 6px; }
+
+/* ===========================
+   LEVEL 4 — TIMER
+   =========================== */
+.timer-display {
+  font-family: var(--font-display);
+  font-size: clamp(2.5rem, 8vw, 4rem);
+  text-align: center;
+  padding: 16px;
+  border: 2px solid var(--border-glow);
+  border-radius: 16px;
+  margin-bottom: 20px;
+  background: rgba(0,0,0,0.4);
+  letter-spacing: 4px;
+  transition: color 0.3s;
+}
+.timer-display.warning { color: var(--accent-red); animation: timerPulse 0.5s ease infinite alternate; }
+@keyframes timerPulse { from { opacity: 1; } to { opacity: 0.5; } }
+.timer-display.safe { color: var(--accent-green); }
+
+.l4-question-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-glow);
+  border-radius: 16px;
+  padding: 24px; margin-bottom: 16px;
+}
+.l4-q-text { font-size: 1.05rem; font-weight: 600; margin-bottom: 16px; }
+.l4-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media(max-width:480px) { .l4-choices { grid-template-columns: 1fr; } }
+
+.choice-btn {
+  padding: 12px 16px;
+  background: var(--bg-secondary);
+  border: 2px solid rgba(255,255,255,0.15);
+  border-radius: 10px;
+  color: var(--text-primary);
+  cursor: pointer; font-family: var(--font-body);
+  font-size: 0.9rem; font-weight: 600;
+  transition: var(--transition); text-align: left;
+}
+.choice-btn:hover { border-color: var(--accent-purple); background: rgba(191,95,255,0.1); }
+.choice-btn.correct-ans { border-color: var(--accent-green); background: rgba(57,255,20,0.15); }
+.choice-btn.wrong-ans { border-color: var(--accent-red); background: rgba(255,51,102,0.15); }
+
+.l4-timer-controls {
+  display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 16px;
+}
+
+/* ===========================
+   LEVEL 5 — ESCAPE ROOM
+   =========================== */
+.escape-room-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+}
+.escape-clue {
+  background: var(--bg-card);
+  border: 1px solid;
+  border-radius: 14px;
+  padding: 20px;
+  cursor: pointer;
+  transition: var(--transition);
+  position: relative;
+}
+.escape-clue:hover { transform: translateY(-3px); }
+.escape-clue.solved { border-color: var(--accent-green) !important; }
+.escape-clue.solved::after {
+  content: '✓';
+  position: absolute; top: 10px; right: 14px;
+  color: var(--accent-green); font-size: 1.2rem;
+}
+.clue-icon { font-size: 2.2rem; margin-bottom: 10px; }
+.clue-title { font-weight: 700; margin-bottom: 6px; }
+.clue-desc { font-size: 0.82rem; color: var(--text-secondary); line-height: 1.5; }
+
+.lock-display {
+  text-align: center; padding: 24px;
+  background: rgba(0,0,0,0.5);
+  border: 2px solid rgba(255,215,0,0.3);
+  border-radius: 16px; margin-bottom: 20px;
+}
+.lock-icon { font-size: 3rem; }
+.lock-code {
+  display: flex; gap: 8px; justify-content: center; margin-top: 12px;
+}
+.lock-digit {
+  width: 48px; height: 56px;
+  background: var(--bg-card);
+  border: 2px solid rgba(255,215,0,0.4);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-display);
+  font-size: 1.4rem; color: var(--accent-gold);
+  transition: var(--transition);
+}
+.lock-digit.filled { border-color: var(--accent-gold); box-shadow: 0 0 12px rgba(255,215,0,0.4); }
+
+/* ===========================
+   FEEDBACK TOAST
+   =========================== */
+.toast {
+  position: fixed;
+  bottom: 30px; left: 50%; transform: translateX(-50%) translateY(100px);
+  background: var(--bg-panel);
+  border: 1px solid;
+  border-radius: 50px;
+  padding: 12px 28px;
+  font-weight: 700;
+  transition: transform 0.4s cubic-bezier(0.34,1.56,0.64,1);
+  z-index: 9999;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.toast.show { transform: translateX(-50%) translateY(0); }
+.toast.success { border-color: var(--accent-green); color: var(--accent-green); }
+.toast.error { border-color: var(--accent-red); color: var(--accent-red); }
+.toast.info { border-color: var(--accent-cyan); color: var(--accent-cyan); }
+
+/* ===========================
+   COMPLETION / CERTIFICATE
+   =========================== */
+#certificate-modal .modal-box {
+  text-align: center;
+  background: linear-gradient(135deg, #0f1629, #1a2545);
+  border-color: var(--accent-gold);
+  box-shadow: 0 0 60px rgba(255,215,0,0.3);
+}
+.cert-title {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  background: linear-gradient(135deg, #ffd700, #ff8c00);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin: 16px 0 8px;
+}
+.cert-stars { font-size: 2.5rem; margin: 12px 0; }
+.cert-score {
+  font-family: var(--font-display);
+  font-size: 3rem; color: var(--accent-gold);
+  margin: 8px 0;
+}
+.cert-breakdown {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 10px; margin: 16px 0; text-align: left;
+}
+.cert-item {
+  background: rgba(0,0,0,0.3);
+  border-radius: 10px; padding: 10px 14px;
+  font-size: 0.85rem;
+}
+.cert-label { color: var(--text-secondary); font-size: 0.75rem; }
+.cert-value { font-weight: 700; color: var(--text-primary); }
+
+/* ===========================
+   TEACHER PANEL
+   =========================== */
+#teacher-panel .modal-box { max-width: 700px; }
+.teacher-section {
+  margin-bottom: 24px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+.teacher-section:last-child { border-bottom: none; margin-bottom: 0; }
+.teacher-section-title {
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  color: var(--accent-cyan);
+  letter-spacing: 3px;
+  margin-bottom: 14px;
+}
+.setting-row {
+  display: flex; align-items: center; gap: 12px;
+  margin-bottom: 10px; flex-wrap: wrap;
+}
+.setting-label {
+  font-size: 0.85rem; color: var(--text-secondary);
+  min-width: 120px;
+}
+.setting-input {
+  background: var(--bg-secondary);
+  border: 1px solid rgba(255,255,255,0.2);
+  border-radius: 8px;
+  color: var(--text-primary);
+  padding: 8px 12px;
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  flex: 1; min-width: 150px;
+}
+.setting-input:focus { outline: none; border-color: var(--accent-cyan); }
+.setting-toggle {
+  width: 48px; height: 26px;
+  background: rgba(255,255,255,0.1);
+  border-radius: 13px; position: relative;
+  cursor: pointer; transition: var(--transition);
+  border: none; flex-shrink: 0;
+}
+.setting-toggle.on { background: var(--accent-cyan); }
+.setting-toggle::after {
+  content: '';
+  position: absolute; left: 3px; top: 3px;
+  width: 20px; height: 20px;
+  background: white; border-radius: 50%;
+  transition: var(--transition);
+}
+.setting-toggle.on::after { left: 25px; }
+
+/* ===========================
+   GROUPER
+   =========================== */
+#grouper-modal .modal-box { max-width: 700px; }
+.grouper-names {
+  width: 100%;
+  background: var(--bg-secondary);
+  border: 1px solid rgba(255,255,255,0.2);
+  border-radius: 10px;
+  color: var(--text-primary);
+  padding: 12px; font-family: var(--font-body);
+  font-size: 0.9rem; resize: vertical;
+  min-height: 120px; margin-bottom: 12px;
+}
+.grouper-names:focus { outline: none; border-color: var(--accent-cyan); }
+.grouper-results {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px; margin-top: 16px;
+}
+.group-result {
+  background: var(--bg-card);
+  border: 1px solid rgba(255,215,0,0.3);
+  border-radius: 12px; padding: 14px;
+}
+.group-result-title {
+  font-family: var(--font-display);
+  font-size: 0.65rem; letter-spacing: 2px;
+  color: var(--accent-gold); margin-bottom: 8px;
+}
+.group-result-member {
+  padding: 4px 8px; font-size: 0.85rem;
+  background: rgba(255,215,0,0.08);
+  border-radius: 6px; margin-bottom: 4px;
+}
+
+/* ===========================
+   HINT SYSTEM
+   =========================== */
+.hint-btn {
+  position: fixed; bottom: 20px; right: 20px;
+  width: 50px; height: 50px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent-gold), var(--accent-orange));
+  color: #0a0e1a; border: none; cursor: pointer;
+  font-size: 1.3rem; font-weight: 900;
+  box-shadow: 0 4px 20px rgba(255,215,0,0.4);
+  transition: var(--transition); z-index: 500;
+}
+.hint-btn:hover { transform: scale(1.1) rotate(10deg); }
+.hint-count {
+  position: absolute; top: -4px; right: -4px;
+  background: var(--accent-red); color: white;
+  font-size: 0.65rem; font-weight: 700;
+  width: 18px; height: 18px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+}
+
+/* ===========================
+   CONFETTI
+   =========================== */
+#confetti-canvas {
+  position: fixed; inset: 0;
+  pointer-events: none; z-index: 9998;
+}
+
+/* ===========================
+   SCORE SUMMARY
+   =========================== */
+.score-summary {
+  display: flex; gap: 16px; flex-wrap: wrap; justify-content: center;
+  margin-bottom: 24px;
+}
+.score-stat {
+  background: var(--bg-card);
+  border: 1px solid var(--border-glow);
+  border-radius: 14px; padding: 16px 20px;
+  text-align: center; flex: 1; min-width: 100px;
+}
+.stat-value {
+  font-family: var(--font-display);
+  font-size: 1.6rem; color: var(--accent-cyan);
+}
+.stat-label {
+  font-size: 0.75rem; color: var(--text-secondary);
+  letter-spacing: 1px; text-transform: uppercase;
+}
+
+/* ===========================
+   MISC
+   =========================== */
+.section-divider {
+  border: none;
+  border-top: 1px solid rgba(255,255,255,0.1);
+  margin: 20px 0;
+}
+
+.badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 12px; border-radius: 20px;
+  font-size: 0.75rem; font-weight: 700;
+  letter-spacing: 1px;
+}
+.badge-cyan { background: rgba(0,245,255,0.15); color: var(--accent-cyan); border: 1px solid rgba(0,245,255,0.3); }
+.badge-green { background: rgba(57,255,20,0.15); color: var(--accent-green); border: 1px solid rgba(57,255,20,0.3); }
+.badge-gold { background: rgba(255,215,0,0.15); color: var(--accent-gold); border: 1px solid rgba(255,215,0,0.3); }
+
+.dark-mode body { /* handled via toggle */ }
+
+/* Responsive tweaks */
+@media(max-width:768px) {
+  .game-content { padding: 14px; }
+  .cert-breakdown { grid-template-columns: 1fr; }
+}
+
+/* ===========================
+   PRINT STYLES
+   =========================== */
+@media print {
+  body { background: white; color: black; }
+  #topbar, .hint-btn, .toast, #confetti-canvas { display: none !important; }
+  .modal-overlay { position: static !important; background: none !important; }
+  .modal-box { box-shadow: none; border: 1px solid #ccc; }
+}
+
+/* Accessibility */
+:focus-visible { outline: 2px solid var(--accent-cyan); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+
+/* ===========================
+   SCROLLBAR
+   =========================== */
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-track { background: var(--bg-primary); }
+::-webkit-scrollbar-thumb { background: rgba(0,245,255,0.3); border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<!-- Particles -->
+<div class="particles" id="particles"></div>
+
+<!-- Confetti Canvas -->
+<canvas id="confetti-canvas"></canvas>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Hint Button -->
+<button class="hint-btn" id="hint-btn" onclick="showHint()" title="Use a hint">
+  💡<span class="hint-count" id="hint-count">3</span>
+</button>
+
+<!-- ===========================
+     TOP BAR
+     =========================== -->
+<div id="topbar" style="display:none;">
+  <div class="topbar-brand">⚗️ CHEMQUEST</div>
+  <div id="score-display">⭐ Score: <span id="score-val">0</span></div>
+  <div class="topbar-controls">
+    <button class="icon-btn" onclick="toggleDark()" title="Dark/Light mode">🌙</button>
+    <button class="icon-btn" onclick="toggleSound()" id="sound-btn" title="Sound">🔊</button>
+    <button class="icon-btn" onclick="toggleFullscreen()" title="Fullscreen">⛶</button>
+    <button class="icon-btn" onclick="openTeacher()" title="Teacher Panel">👩‍🏫</button>
+    <button class="icon-btn" onclick="openGrouper()" title="Student Grouper">👥</button>
+    <button class="icon-btn" onclick="goHome()" title="Home">🏠</button>
+  </div>
+</div>
+
+<!-- ===========================
+     HOME SCREEN
+     =========================== -->
+<div class="screen active" id="home-screen">
+  <div style="text-align:center; padding: 60px 20px 40px; background: radial-gradient(ellipse at 50% 0%, rgba(0,245,255,0.08) 0%, transparent 60%);">
+    <div class="home-logo">⚗️ ChemQuest</div>
+    <div class="home-subtitle">Chemical Reactions Puzzle Game</div>
+
+    <!-- Animated beakers -->
+    <div class="beaker-container">
+      <div class="beaker beaker-1">
+        <div class="beaker-liquid">
+          <div class="bubble" style="width:6px;height:6px;left:20%;animation-delay:0s;animation-duration:1.8s;"></div>
+          <div class="bubble" style="width:4px;height:4px;left:60%;animation-delay:0.6s;animation-duration:2.2s;"></div>
+        </div>
+      </div>
+      <div class="beaker beaker-2">
+        <div class="beaker-liquid">
+          <div class="bubble" style="width:5px;height:5px;left:30%;animation-delay:0.3s;animation-duration:1.5s;"></div>
+        </div>
+      </div>
+      <div class="beaker beaker-3">
+        <div class="beaker-liquid">
+          <div class="bubble" style="width:7px;height:7px;left:50%;animation-delay:0.9s;animation-duration:2s;"></div>
+        </div>
+      </div>
+      <div class="beaker beaker-4">
+        <div class="beaker-liquid">
+          <div class="bubble" style="width:5px;height:5px;left:25%;animation-delay:0.2s;animation-duration:1.7s;"></div>
+          <div class="bubble" style="width:4px;height:4px;left:65%;animation-delay:1s;animation-duration:2.1s;"></div>
+        </div>
+      </div>
+      <div class="beaker beaker-5">
+        <div class="beaker-liquid">
+          <div class="bubble" style="width:6px;height:6px;left:40%;animation-delay:0.7s;animation-duration:1.9s;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Level selector -->
+    <div class="level-cards">
+      <div class="level-card lc1" onclick="startLevel(1)">
+        <div class="level-icon">🎯</div>
+        <div class="level-num">LEVEL 01</div>
+        <div class="level-name">Matching Game</div>
+        <div class="level-stars" id="stars-1">☆☆☆</div>
+      </div>
+      <div class="level-card lc2" onclick="startLevel(2)">
+        <div class="level-icon">🧪</div>
+        <div class="level-num">LEVEL 02</div>
+        <div class="level-name">Lab Simulation</div>
+        <div class="level-stars" id="stars-2">☆☆☆</div>
+      </div>
+      <div class="level-card lc3" onclick="startLevel(3)">
+        <div class="level-icon">🗂️</div>
+        <div class="level-num">LEVEL 03</div>
+        <div class="level-name">Grouping Challenge</div>
+        <div class="level-stars" id="stars-3">☆☆☆</div>
+      </div>
+      <div class="level-card lc4" onclick="startLevel(4)">
+        <div class="level-icon">⏱️</div>
+        <div class="level-num">LEVEL 04</div>
+        <div class="level-name">Timer Puzzle</div>
+        <div class="level-stars" id="stars-4">☆☆☆</div>
+      </div>
+      <div class="level-card lc5" onclick="startLevel(5)">
+        <div class="level-icon">🔐</div>
+        <div class="level-num">LEVEL 05</div>
+        <div class="level-name">Escape Room</div>
+        <div class="level-stars" id="stars-5">☆☆☆</div>
+      </div>
+    </div>
+
+    <div class="home-actions">
+      <button class="btn btn-primary btn-lg" onclick="startLevel(1)">▶ Start Playing</button>
+      <button class="btn btn-secondary" onclick="openGrouper()">👥 Student Grouper</button>
+      <button class="btn btn-secondary" onclick="openTeacher()">⚙️ Teacher Panel</button>
+    </div>
+
+    <p style="margin-top:24px; color:var(--text-secondary); font-size:0.8rem;">
+      Learning: Color Change • Precipitate • Gas Release • Odor • Temperature Change
+    </p>
+  </div>
+</div>
+
+<!-- ===========================
+     LEVEL 1 SCREEN
+     =========================== -->
+<div class="screen" id="level1-screen">
+  <div class="game-content">
+    <div class="level-header">
+      <div class="level-title">🎯 Level 1 — Matching Game</div>
+      <div class="level-instructions">Drag each reaction example to the correct indicator category below.</div>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="l1-progress" style="width:0%"></div></div>
+
+    <div id="l1-source-grid"><!-- Cards inserted by JS --></div>
+
+    <div id="l1-drop-grid"><!-- Drop zones inserted by JS --></div>
+
+    <div style="display:flex;gap:10px;justify-content:center;margin-top:20px;flex-wrap:wrap;">
+      <button class="btn btn-primary" onclick="checkLevel1()">✔ Check Answers</button>
+      <button class="btn btn-secondary" onclick="resetLevel1()">↺ Restart</button>
+      <button class="btn btn-secondary" onclick="goHome()">🏠 Home</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===========================
+     LEVEL 2 SCREEN
+     =========================== -->
+<div class="screen" id="level2-screen">
+  <div class="game-content">
+    <div class="level-header">
+      <div class="level-title">🧪 Level 2 — Lab Simulation</div>
+      <div class="level-instructions">Drag substances into the reaction chamber, then identify what indicator you observe.</div>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="l2-progress" style="width:0%"></div></div>
+
+    <div class="lab-container">
+      <div>
+        <p style="color:var(--text-secondary);font-size:0.85rem;margin-bottom:12px;letter-spacing:1px;">DRAG SUBSTANCES →</p>
+        <div class="lab-substances" id="l2-substances"><!-- Inserted by JS --></div>
+      </div>
+      <div>
+        <div class="reaction-chamber" id="reaction-chamber"
+          ondragover="event.preventDefault(); this.classList.add('drag-over')"
+          ondragleave="this.classList.remove('drag-over')"
+          ondrop="dropToChember(event)">
+          <div id="chamber-a" class="chamber-slot" style="color:var(--text-secondary)">Drop Substance A here</div>
+          <div class="plus-sign">+</div>
+          <div id="chamber-b" class="chamber-slot" style="color:var(--text-secondary)">Drop Substance B here</div>
+          <div id="reaction-anim-area"></div>
+        </div>
+        <button class="btn btn-primary" id="react-btn" onclick="triggerReaction()" style="width:100%;margin-top:10px;" disabled>⚡ React!</button>
+      </div>
+    </div>
+
+    <!-- Indicator question -->
+    <div id="l2-question" style="margin-top:20px;display:none;">
+      <div class="l4-question-card">
+        <div class="l4-q-text" id="l2-q-text">What indicator did you observe?</div>
+        <div class="l4-choices" id="l2-choices"></div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:10px;justify-content:center;margin-top:16px;flex-wrap:wrap;">
+      <button class="btn btn-secondary" onclick="resetLevel2()">↺ Next Reaction</button>
+      <button class="btn btn-secondary" onclick="goHome()">🏠 Home</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===========================
+     LEVEL 3 SCREEN
+     =========================== -->
+<div class="screen" id="level3-screen">
+  <div class="game-content">
+    <div class="level-header">
+      <div class="level-title">🗂️ Level 3 — Grouping Challenge</div>
+      <div class="level-instructions">Drag each scenario into the correct group. Items are randomized each play!</div>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="l3-progress" style="width:0%"></div></div>
+
+    <div id="l3-layout">
+      <div>
+        <p style="color:var(--text-secondary);font-size:0.8rem;margin-bottom:10px;letter-spacing:1px;">ITEM BANK</p>
+        <div id="l3-item-bank"></div>
+      </div>
+      <div id="l3-groups"></div>
+    </div>
+
+    <div style="display:flex;gap:10px;justify-content:center;margin-top:20px;flex-wrap:wrap;">
+      <button class="btn btn-primary" onclick="checkLevel3()">✔ Check Answers</button>
+      <button class="btn btn-secondary" onclick="resetLevel3()">↺ Restart</button>
+      <button class="btn btn-secondary" onclick="goHome()">🏠 Home</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===========================
+     LEVEL 4 SCREEN
+     =========================== -->
+<div class="screen" id="level4-screen">
+  <div class="game-content">
+    <div class="level-header">
+      <div class="level-title">⏱️ Level 4 — Timer Puzzle</div>
+      <div class="level-instructions">Answer all questions before time runs out! Each correct answer earns bonus points.</div>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="l4-progress" style="width:0%"></div></div>
+
+    <div class="timer-display safe" id="timer-display">00:30</div>
+    <div class="l4-timer-controls">
+      <button class="btn btn-sm btn-secondary" onclick="pauseTimer()" id="pause-btn">⏸ Pause</button>
+      <button class="btn btn-sm btn-secondary" onclick="restartLevel4()">↺ Restart</button>
+      <button class="btn btn-sm btn-warning" onclick="toggleTimerMode()" id="timer-mode-btn">⏰ No Timer</button>
+      <button class="btn btn-secondary btn-sm" onclick="goHome()">🏠 Home</button>
+    </div>
+
+    <div id="l4-question-area"><!-- Inserted by JS --></div>
+  </div>
+</div>
+
+<!-- ===========================
+     LEVEL 5 SCREEN
+     =========================== -->
+<div class="screen" id="level5-screen">
+  <div class="game-content">
+    <div class="level-header">
+      <div class="level-title">🔐 Level 5 — Chemistry Escape Room</div>
+      <div class="level-instructions">Solve all 5 clues to unlock the lab! Each solved clue reveals a digit of the code.</div>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="l5-progress" style="width:0%"></div></div>
+
+    <!-- Lock display -->
+    <div class="lock-display">
+      <div class="lock-icon">🔐</div>
+      <p style="color:var(--text-secondary);margin-top:8px;font-size:0.85rem;">LAB COMBINATION LOCK</p>
+      <div class="lock-code">
+        <div class="lock-digit" id="ld0">?</div>
+        <div class="lock-digit" id="ld1">?</div>
+        <div class="lock-digit" id="ld2">?</div>
+        <div class="lock-digit" id="ld3">?</div>
+        <div class="lock-digit" id="ld4">?</div>
+      </div>
+    </div>
+
+    <div class="escape-room-grid" id="escape-clues"><!-- Inserted by JS --></div>
+
+    <div style="display:flex;gap:10px;justify-content:center;margin-top:20px;flex-wrap:wrap;">
+      <button class="btn btn-secondary" onclick="resetLevel5()">↺ Restart</button>
+      <button class="btn btn-secondary" onclick="goHome()">🏠 Home</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===========================
+     MODALS
+     =========================== -->
+
+<!-- Teacher Panel -->
+<div class="modal-overlay" id="teacher-panel">
+  <div class="modal-box">
+    <button class="modal-close" onclick="closeModal('teacher-panel')">✕</button>
+    <div class="modal-title">⚙️ TEACHER PANEL</div>
+
+    <div class="teacher-section">
+      <div class="teacher-section-title">// TIMER SETTINGS</div>
+      <div class="setting-row">
+        <span class="setting-label">Timer Duration</span>
+        <input type="number" class="setting-input" id="ts-timer" value="30" min="10" max="300" style="max-width:100px">
+        <span style="font-size:0.85rem;color:var(--text-secondary)">seconds</span>
+      </div>
+      <div class="setting-row">
+        <span class="setting-label">Timer Enabled</span>
+        <button class="setting-toggle on" id="ts-timer-toggle" onclick="toggleTeacherTimer()"></button>
+      </div>
+    </div>
+
+    <div class="teacher-section">
+      <div class="teacher-section-title">// SOUND SETTINGS</div>
+      <div class="setting-row">
+        <span class="setting-label">Sound Effects</span>
+        <button class="setting-toggle on" id="ts-sound-toggle" onclick="toggleTeacherSound()"></button>
+      </div>
+    </div>
+
+    <div class="teacher-section">
+      <div class="teacher-section-title">// HINT SETTINGS</div>
+      <div class="setting-row">
+        <span class="setting-label">Hints Allowed</span>
+        <input type="number" class="setting-input" id="ts-hints" value="3" min="0" max="10" style="max-width:80px">
+      </div>
+    </div>
+
+    <div class="teacher-section">
+      <div class="teacher-section-title">// POINTS PER CORRECT ANSWER</div>
+      <div class="setting-row">
+        <span class="setting-label">L1 Points</span>
+        <input type="number" class="setting-input" id="ts-pts-l1" value="10" min="1" style="max-width:80px">
+      </div>
+      <div class="setting-row">
+        <span class="setting-label">L2 Points</span>
+        <input type="number" class="setting-input" id="ts-pts-l2" value="20" min="1" style="max-width:80px">
+      </div>
+      <div class="setting-row">
+        <span class="setting-label">L3 Points</span>
+        <input type="number" class="setting-input" id="ts-pts-l3" value="15" min="1" style="max-width:80px">
+      </div>
+      <div class="setting-row">
+        <span class="setting-label">L4 Points</span>
+        <input type="number" class="setting-input" id="ts-pts-l4" value="25" min="1" style="max-width:80px">
+      </div>
+      <div class="setting-row">
+        <span class="setting-label">Speed Bonus</span>
+        <input type="number" class="setting-input" id="ts-bonus" value="5" min="0" style="max-width:80px">
+      </div>
+    </div>
+
+    <div class="teacher-section">
+      <div class="teacher-section-title">// DIFFICULTY</div>
+      <div class="setting-row">
+        <span class="setting-label">Difficulty</span>
+        <select class="setting-input" id="ts-difficulty" style="max-width:150px">
+          <option value="easy">Easy</option>
+          <option value="medium" selected>Medium</option>
+          <option value="hard">Hard</option>
+        </select>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;">
+      <button class="btn btn-primary" onclick="applyTeacherSettings()">✔ Apply Settings</button>
+      <button class="btn btn-secondary" onclick="closeModal('teacher-panel')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Student Grouper -->
+<div class="modal-overlay" id="grouper-modal">
+  <div class="modal-box" id="grouper-modal">
+    <button class="modal-close" onclick="closeModal('grouper-modal')">✕</button>
+    <div class="modal-title">👥 STUDENT GROUPER</div>
+    <p style="color:var(--text-secondary);font-size:0.85rem;margin-bottom:14px;">Paste one student name per line, choose group count, then randomize!</p>
+    <textarea class="grouper-names" id="grouper-names" placeholder="John&#10;Maria&#10;Alex&#10;Sofia&#10;Sam&#10;Luna"></textarea>
+    <div class="setting-row">
+      <span class="setting-label">Number of Groups</span>
+      <input type="number" class="setting-input" id="group-count" value="2" min="2" max="20" style="max-width:80px">
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
+      <button class="btn btn-primary" onclick="randomizeGroups()">🔀 Randomize</button>
+      <button class="btn btn-secondary" onclick="copyGroups()">📋 Copy Groups</button>
+    </div>
+    <div class="grouper-results" id="grouper-results"></div>
+  </div>
+</div>
+
+<!-- Escape clue modal -->
+<div class="modal-overlay" id="clue-modal">
+  <div class="modal-box" style="max-width:500px;">
+    <button class="modal-close" onclick="closeModal('clue-modal')">✕</button>
+    <div class="modal-title" id="clue-modal-title">Clue Title</div>
+    <div id="clue-modal-body"></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;" id="clue-modal-actions"></div>
+  </div>
+</div>
+
+<!-- Certificate / Completion -->
+<div class="modal-overlay" id="certificate-modal">
+  <div class="modal-box">
+    <div style="font-size:3rem;">🏆</div>
+    <div class="cert-title">LAB UNLOCKED!</div>
+    <div style="color:var(--text-secondary);font-size:0.9rem;">Congratulations, Chemist!</div>
+    <div class="cert-stars" id="cert-stars">⭐⭐⭐</div>
+    <div class="cert-score" id="cert-score">0</div>
+    <div style="color:var(--text-secondary);font-size:0.8rem;margin-bottom:16px;">TOTAL POINTS</div>
+
+    <div class="cert-breakdown" id="cert-breakdown"></div>
+
+    <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:16px;">
+      <button class="btn btn-primary" onclick="playAgain()">▶ Play Again</button>
+      <button class="btn btn-secondary" onclick="printCert()">🖨️ Print</button>
+      <button class="btn btn-secondary" onclick="closeModal('certificate-modal')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Hint Modal -->
+<div class="modal-overlay" id="hint-modal">
+  <div class="modal-box" style="max-width:420px;text-align:center;">
+    <button class="modal-close" onclick="closeModal('hint-modal')">✕</button>
+    <div style="font-size:2.5rem;margin-bottom:12px;">💡</div>
+    <div class="modal-title">HINT</div>
+    <p style="color:var(--text-primary);font-size:1rem;line-height:1.7;" id="hint-text">No hint available.</p>
+    <button class="btn btn-primary" onclick="closeModal('hint-modal')" style="margin-top:16px;">Got it!</button>
+  </div>
+</div>
+
+<script>
+// ==============================================================
+// TEACHER EDIT SECTION
+// ==============================================================
+// ✅ Teachers: Modify the arrays below to customize the game!
+// ==============================================================
+
+const GAME_CONFIG = {
+  timerDuration: 30,        // seconds for Level 4 timer
+  timerEnabled: true,       // set to false to disable timer by default
+  soundEnabled: true,       // sound effects on/off
+  hintsAllowed: 3,          // number of hint uses per session
+  speedBonus: 5,            // bonus points for fast answers in L4
+  points: { l1: 10, l2: 20, l3: 15, l4: 25 }
+};
+
+// ---------------------------------------------------------
+// LEVEL 1 DATA — Drag cards to indicator categories
+// ---------------------------------------------------------
+const L1_CATEGORIES = [
+  { name: 'Color Change',        color: '#00f5ff', emoji: '🎨' },
+  { name: 'Precipitate',         color: '#bf5fff', emoji: '🧂' },
+  { name: 'Gas Release',         color: '#39ff14', emoji: '💨' },
+  { name: 'Odor',                color: '#ffd700', emoji: '👃' },
+  { name: 'Temperature Change',  color: '#ff6b35', emoji: '🌡️' },
+];
+
+const L1_CARDS = [
+  { text: 'Iron rusting (rust forms)',       answer: 'Color Change',       emoji: '🦀', hint: 'Iron changes from grey to reddish-brown.' },
+  { text: 'Vinegar + Baking Soda',           answer: 'Gas Release',        emoji: '🫧', hint: 'CO₂ gas is released, creating bubbles.' },
+  { text: 'Milk curdling',                   answer: 'Precipitate',        emoji: '🥛', hint: 'Solid clumps (curds) form in the liquid.' },
+  { text: 'Burning wood',                    answer: 'Temperature Change',  emoji: '🔥', hint: 'Combustion releases a lot of heat.' },
+  { text: 'AgNO₃ + NaCl → white solid',     answer: 'Precipitate',        emoji: '🧪', hint: 'Silver chloride forms as a white precipitate.' },
+  { text: 'Cooking an egg',                  answer: 'Color Change',       emoji: '🍳', hint: 'The egg white changes from clear to white.' },
+  { text: 'Rotting fruit',                   answer: 'Odor',               emoji: '🍌', hint: 'Organic compounds release foul-smelling gases.' },
+  { text: 'Hand warmer reaction',            answer: 'Temperature Change',  emoji: '🤝', hint: 'Iron oxidation releases heat — exothermic!' },
+  { text: 'Hydrogen peroxide decomposing',   answer: 'Gas Release',        emoji: '⚗️', hint: 'Oxygen gas (O₂) is produced.' },
+  { text: 'Leaves changing color in fall',   answer: 'Color Change',       emoji: '🍂', hint: 'Chlorophyll breaks down, revealing other pigments.' },
+  { text: 'Sulfur burning',                  answer: 'Odor',               emoji: '🌋', hint: 'Produces SO₂ with a strong, pungent smell.' },
+  { text: 'Dissolving antacid tablet',       answer: 'Gas Release',        emoji: '💊', hint: 'CO₂ is released, making the tablet fizz.' },
+];
+
+// ---------------------------------------------------------
+// LEVEL 2 DATA — Lab reactions
+// ---------------------------------------------------------
+const L2_REACTIONS = [
+  {
+    a: 'Vinegar (CH₃COOH)',  b: 'Baking Soda (NaHCO₃)',
+    indicator: 'Gas Release', result: '💨 CO₂ gas released! Fizzing observed!',
+    aColor: '#ffffaa', bColor: '#eeffee',
+    emoji: '🫧',
+    choices: ['Color Change','Precipitate','Gas Release','Odor']
+  },
+  {
+    a: 'Iron (Fe)', b: 'Oxygen (O₂)',
+    indicator: 'Color Change', result: '🦀 Orange-brown rust (Fe₂O₃) forms!',
+    aColor: '#bbbbbb', bColor: '#ccffff',
+    emoji: '🔄',
+    choices: ['Temperature Change','Color Change','Gas Release','Precipitate']
+  },
+  {
+    a: 'HCl (acid)', b: 'Zn metal',
+    indicator: 'Gas Release', result: '💨 Hydrogen gas (H₂) released! Bubbles form!',
+    aColor: '#ffeeee', bColor: '#dddddd',
+    emoji: '⚡',
+    choices: ['Gas Release','Odor','Color Change','Temperature Change']
+  },
+  {
+    a: 'Silver Nitrate (AgNO₃)', b: 'Sodium Chloride (NaCl)',
+    indicator: 'Precipitate', result: '🧂 White AgCl precipitate forms!',
+    aColor: '#eeeeff', bColor: '#ffeeff',
+    emoji: '❄️',
+    choices: ['Precipitate','Color Change','Gas Release','Odor']
+  },
+  {
+    a: 'Vinegar', b: 'Milk',
+    indicator: 'Precipitate', result: '🥛 Curds form — casein precipitates!',
+    aColor: '#ffffdd', bColor: '#ffffff',
+    emoji: '💧',
+    choices: ['Precipitate','Odor','Color Change','Temperature Change']
+  }
+];
+
+// ---------------------------------------------------------
+// LEVEL 3 DATA — Grouping Challenge
+// ---------------------------------------------------------
+// Teacher: Edit group names and items/answers here
+const L3_GROUPS = [
+  { name: 'Chemical Change',  color: '#ff3366', emoji: '⚗️' },
+  { name: 'Physical Change',  color: '#00f5ff', emoji: '💧' },
+];
+
+const L3_ITEMS = [
+  { text: 'Wood burns to ash',               answer: 'Chemical Change',  hint: 'New substances form — ash and CO₂.' },
+  { text: 'Ice melts to water',              answer: 'Physical Change',  hint: 'Only state changes; H₂O is still H₂O.' },
+  { text: 'Iron rusts',                      answer: 'Chemical Change',  hint: 'Fe₂O₃ is a new substance.' },
+  { text: 'Sugar dissolves in water',        answer: 'Physical Change',  hint: 'Sugar can be recovered by evaporation.' },
+  { text: 'Baking a cake',                   answer: 'Chemical Change',  hint: 'New compounds form; cannot be undone.' },
+  { text: 'Cutting paper',                   answer: 'Physical Change',  hint: 'Only shape changes, not composition.' },
+  { text: 'Milk curdles',                    answer: 'Chemical Change',  hint: 'Proteins denature; cannot be reversed.' },
+  { text: 'Water evaporates',                answer: 'Physical Change',  hint: 'State change only; still H₂O.' },
+  { text: 'Fruit ripens and rots',           answer: 'Chemical Change',  hint: 'Biochemical reactions change composition.' },
+  { text: 'Sand mixed with water',           answer: 'Physical Change',  hint: 'Sand can be filtered out — no new substance.' },
+  { text: 'Vinegar + baking soda fizz',      answer: 'Chemical Change',  hint: 'CO₂ produced — a new substance!' },
+  { text: 'Crushing a can',                  answer: 'Physical Change',  hint: 'Shape changes but metal is still aluminium.' },
+];
+
+// ---------------------------------------------------------
+// LEVEL 4 DATA — Timer Questions
+// ---------------------------------------------------------
+const L4_QUESTIONS = [
+  {
+    q: 'Which indicator is observed when vinegar reacts with baking soda?',
+    choices: ['Color Change','Gas Release','Precipitate','Odor'],
+    answer: 'Gas Release',
+    hint: 'Look for CO₂ bubbles!'
+  },
+  {
+    q: 'When silver nitrate reacts with sodium chloride, a white solid forms. This is called:',
+    choices: ['Gas release','Temperature change','Precipitate','Color change'],
+    answer: 'Precipitate',
+    hint: 'AgCl is insoluble and forms a solid in solution.'
+  },
+  {
+    q: 'A hand warmer becomes hot during a chemical reaction. This is an example of:',
+    choices: ['Odor','Color Change','Gas Release','Temperature Change'],
+    answer: 'Temperature Change',
+    hint: 'The reaction releases heat — it is exothermic!'
+  },
+  {
+    q: 'Rotting eggs release a foul smell. Which indicator does this represent?',
+    choices: ['Precipitate','Odor','Gas Release','Color Change'],
+    answer: 'Odor',
+    hint: 'Hydrogen sulfide (H₂S) has a rotten egg smell.'
+  },
+  {
+    q: 'Iron turning orange-brown when exposed to air demonstrates:',
+    choices: ['Color Change','Gas Release','Precipitate','Odor'],
+    answer: 'Color Change',
+    hint: 'Rust (Fe₂O₃) is a different color from iron.'
+  },
+  {
+    q: 'Which of the following is a CHEMICAL change?',
+    choices: ['Ice melting','Sugar dissolving','Wood burning','Glass breaking'],
+    answer: 'Wood burning',
+    hint: 'A new substance (ash, CO₂) is formed.'
+  },
+  {
+    q: 'The formation of bubbles when an antacid tablet dissolves in water indicates:',
+    choices: ['Odor','Color Change','Gas Release','Precipitate'],
+    answer: 'Gas Release',
+    hint: 'CO₂ gas is produced from the neutralization.'
+  },
+  {
+    q: 'Which indicator confirms a chemical reaction has occurred in milk curdling?',
+    choices: ['Gas Release','Precipitate','Odor','Temperature Change'],
+    answer: 'Precipitate',
+    hint: 'Casein protein forms visible solid clumps.'
+  },
+  {
+    q: 'An exothermic reaction __________ heat to its surroundings.',
+    choices: ['Absorbs','Releases','Stores','Blocks'],
+    answer: 'Releases',
+    hint: 'Exo = outside; heat goes OUT.'
+  },
+  {
+    q: 'Which is NOT typically considered an indicator of a chemical reaction?',
+    choices: ['Gas released','Precipitate forms','Color changes','Shape changes'],
+    answer: 'Shape changes',
+    hint: 'Shape change is usually a physical change.'
+  },
+];
+
+// ---------------------------------------------------------
+// LEVEL 5 DATA — Escape Room Clues
+// ---------------------------------------------------------
+const L5_CLUES = [
+  {
+    title: 'The Rusted Key',
+    icon: '🗝️',
+    color: '#ff6b35',
+    desc: 'A key left outside turned orange-brown. Solve the clue to get digit 1.',
+    digit: '4',
+    type: 'mc',
+    question: 'Iron turning to rust demonstrates which indicator?',
+    choices: ['Odor','Precipitate','Color Change','Gas Release'],
+    answer: 'Color Change',
+    hint: 'Rust is a reddish-brown color — different from iron!'
+  },
+  {
+    title: 'The Fizzing Flask',
+    icon: '🫧',
+    color: '#39ff14',
+    desc: 'A flask is bubbling furiously. Solve the clue to get digit 2.',
+    digit: '7',
+    type: 'mc',
+    question: 'Bubbles forming in a reaction indicate:',
+    choices: ['Temperature Change','Precipitate','Color Change','Gas Release'],
+    answer: 'Gas Release',
+    hint: 'Bubbles = gas escaping from the reaction mixture.'
+  },
+  {
+    title: 'The Mysterious Solid',
+    icon: '🧂',
+    color: '#bf5fff',
+    desc: 'Two clear liquids were mixed and a white solid appeared! Solve to get digit 3.',
+    digit: '2',
+    type: 'drag',
+    question: 'What forms when AgNO₃ and NaCl react?',
+    choices: ['A gas','A precipitate','A new liquid','Nothing'],
+    answer: 'A precipitate',
+    hint: 'AgCl is insoluble — it falls out of solution as a solid.'
+  },
+  {
+    title: 'The Hot Reaction',
+    icon: '🌡️',
+    color: '#ffd700',
+    desc: 'Touching this beaker — it\'s HOT! Solve to get digit 4.',
+    digit: '9',
+    type: 'mc',
+    question: 'Which reaction TYPE releases heat?',
+    choices: ['Endothermic','Exothermic','Photosynthesis','Dissolution'],
+    answer: 'Exothermic',
+    hint: 'Exo = outside; heat flows OUT to the surroundings.'
+  },
+  {
+    title: 'The Stinky Lab',
+    icon: '👃',
+    color: '#00f5ff',
+    desc: 'Something smells awful in here! Solve to get digit 5.',
+    digit: '1',
+    type: 'mc',
+    question: 'Which chemical reaction indicator involves the nose?',
+    choices: ['Precipitate','Color Change','Gas Release','Odor'],
+    answer: 'Odor',
+    hint: 'Some reactions release volatile chemicals that stimulate smell receptors.'
+  }
+];
+
+// =====================================================
+// END OF TEACHER EDIT SECTION
+// =====================================================
+
+// ===========================
+// STATE
+// ===========================
+let gameState = {
+  score: 0,
+  levelScores: { l1: 0, l2: 0, l3: 0, l4: 0, l5: 0 },
+  levelStars: { l1: 0, l2: 0, l3: 0, l4: 0, l5: 0 },
+  hintsLeft: GAME_CONFIG.hintsAllowed,
+  currentLevel: 0,
+  soundEnabled: GAME_CONFIG.soundEnabled,
+  darkMode: true,
+  timerEnabled: GAME_CONFIG.timerEnabled,
+  timerDuration: GAME_CONFIG.timerDuration,
+};
+
+// Timer state
+let timerInterval = null;
+let timerSecondsLeft = 0;
+let timerPaused = false;
+let timerMode = true; // true = timer on
+
+// Level 2 state
+let l2SlotA = null, l2SlotB = null;
+let l2CurrentReaction = null;
+let l2ReactionIndex = 0;
+
+// Level 4 state
+let l4Questions = [];
+let l4CurrentQ = 0;
+let l4StartTime = 0;
+
+// Level 5 state
+let l5Solved = [];
+let l5CurrentClue = null;
+
+// ===========================
+// UTILS
+// ===========================
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function showToast(msg, type = 'info') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `toast ${type} show`;
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => { t.classList.remove('show'); }, 2200);
+}
+
+function playSound(type) {
+  if (!gameState.soundEnabled) return;
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    if (type === 'correct') { osc.frequency.setValueAtTime(523, ctx.currentTime); osc.frequency.setValueAtTime(659, ctx.currentTime + 0.1); }
+    else if (type === 'wrong') { osc.frequency.setValueAtTime(200, ctx.currentTime); osc.frequency.setValueAtTime(150, ctx.currentTime + 0.15); }
+    else if (type === 'complete') { osc.frequency.setValueAtTime(523, ctx.currentTime); osc.frequency.setValueAtTime(659, ctx.currentTime + 0.1); osc.frequency.setValueAtTime(784, ctx.currentTime + 0.2); }
+    gain.gain.setValueAtTime(0.3, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+    osc.start(); osc.stop(ctx.currentTime + 0.4);
+  } catch(e) {}
+}
+
+function addScore(pts) {
+  gameState.score += pts;
+  document.getElementById('score-val').textContent = gameState.score;
+  // Animate
+  const el = document.getElementById('score-display');
+  el.style.transform = 'scale(1.2)';
+  setTimeout(() => { el.style.transform = ''; }, 300);
+}
+
+function saveProgress() {
+  localStorage.setItem('chemquest_state', JSON.stringify({
+    score: gameState.score,
+    levelScores: gameState.levelScores,
+    levelStars: gameState.levelStars
+  }));
+}
+
+function loadProgress() {
+  try {
+    const s = JSON.parse(localStorage.getItem('chemquest_state'));
+    if (s) {
+      gameState.score = s.score || 0;
+      gameState.levelScores = s.levelScores || {};
+      gameState.levelStars = s.levelStars || {};
+    }
+  } catch(e) {}
+}
+
+// ===========================
+// SCREEN NAV
+// ===========================
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  const isHome = id === 'home-screen';
+  document.getElementById('topbar').style.display = isHome ? 'none' : 'flex';
+  document.getElementById('hint-btn').style.display = isHome ? 'none' : 'flex';
+  if (isHome) updateHomeStars();
+}
+
+function goHome() {
+  stopTimer();
+  showScreen('home-screen');
+  saveProgress();
+}
+
+function updateHomeStars() {
+  for (let i = 1; i <= 5; i++) {
+    const s = gameState.levelStars[`l${i}`] || 0;
+    document.getElementById(`stars-${i}`).textContent = '★'.repeat(s) + '☆'.repeat(3 - s);
+  }
+  document.getElementById('score-val').textContent = gameState.score;
+}
+
+// ===========================
+// MODAL
+// ===========================
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+function openTeacher() { openModal('teacher-panel'); }
+function openGrouper() { openModal('grouper-modal'); }
+
+// ===========================
+// START LEVEL ROUTER
+// ===========================
+function startLevel(n) {
+  gameState.currentLevel = n;
+  gameState.hintsLeft = GAME_CONFIG.hintsAllowed;
+  document.getElementById('hint-count').textContent = gameState.hintsLeft;
+  document.getElementById('score-val').textContent = gameState.score;
+
+  if (n === 1) { showScreen('level1-screen'); buildLevel1(); }
+  else if (n === 2) { showScreen('level2-screen'); buildLevel2(); }
+  else if (n === 3) { showScreen('level3-screen'); buildLevel3(); }
+  else if (n === 4) { showScreen('level4-screen'); buildLevel4(); }
+  else if (n === 5) { showScreen('level5-screen'); buildLevel5(); }
+}
+
+// ===========================
+// LEVEL 1 — MATCHING GAME
+// ===========================
+let l1Placed = {}; // card id -> category
+
+function buildLevel1() {
+  l1Placed = {};
+  const cards = shuffle(L1_CARDS);
+  const srcGrid = document.getElementById('l1-source-grid');
+  srcGrid.innerHTML = '';
+  cards.forEach((card, i) => {
+    const el = document.createElement('div');
+    el.className = 'drag-card';
+    el.id = `l1card-${i}`;
+    el.dataset.answer = card.answer;
+    el.dataset.hint = card.hint;
+    el.innerHTML = `${card.emoji} ${card.text}`;
+    el.draggable = true;
+    el.addEventListener('dragstart', e => {
+      e.dataTransfer.setData('text/plain', el.id);
+      el.classList.add('dragging');
+    });
+    el.addEventListener('dragend', () => el.classList.remove('dragging'));
+    srcGrid.appendChild(el);
+  });
+
+  const dropGrid = document.getElementById('l1-drop-grid');
+  dropGrid.innerHTML = '';
+  L1_CATEGORIES.forEach(cat => {
+    const wrapper = document.createElement('div');
+    wrapper.style.cssText = 'display:flex;flex-direction:column;';
+
+    const header = document.createElement('div');
+    header.className = 'l1-zone-header';
+    header.style.cssText = `background: ${cat.color}22; color: ${cat.color}; border: 1px solid ${cat.color}55;`;
+    header.innerHTML = `${cat.emoji} ${cat.name}`;
+
+    const zone = document.createElement('div');
+    zone.className = 'drop-zone l1-zone';
+    zone.dataset.cat = cat.name;
+    zone.style.cssText = `border-color: ${cat.color}44; min-height: 120px;`;
+
+    zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+    zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+    zone.addEventListener('drop', e => {
+      e.preventDefault(); zone.classList.remove('drag-over');
+      const id = e.dataTransfer.getData('text/plain');
+      const card = document.getElementById(id);
+      if (!card) return;
+      zone.appendChild(card);
+      l1Placed[id] = cat.name;
+      updateL1Progress();
+    });
+
+    wrapper.appendChild(header);
+    wrapper.appendChild(zone);
+    dropGrid.appendChild(wrapper);
+  });
+
+  document.getElementById('l1-progress').style.width = '0%';
+}
+
+function updateL1Progress() {
+  const placed = Object.keys(l1Placed).length;
+  const total = L1_CARDS.length;
+  document.getElementById('l1-progress').style.width = `${(placed/total)*100}%`;
+}
+
+function checkLevel1() {
+  let correct = 0, total = 0;
+  document.querySelectorAll('[id^="l1card-"]').forEach(card => {
+    const placed = l1Placed[card.id];
+    if (!placed) return;
+    total++;
+    if (placed === card.dataset.answer) {
+      correct++;
+      card.classList.remove('incorrect');
+      card.classList.add('correct');
+    } else {
+      card.classList.remove('correct');
+      card.classList.add('incorrect');
+    }
+  });
+
+  if (total === 0) { showToast('Drag some cards first!', 'info'); return; }
+
+  const pts = correct * GAME_CONFIG.points.l1;
+  addScore(pts);
+  gameState.levelScores.l1 = (gameState.levelScores.l1 || 0) + pts;
+
+  const stars = correct >= L1_CARDS.length ? 3 : correct >= L1_CARDS.length * 0.7 ? 2 : 1;
+  gameState.levelStars.l1 = Math.max(gameState.levelStars.l1 || 0, stars);
+  saveProgress();
+
+  if (correct === L1_CARDS.length) {
+    playSound('complete');
+    showToast('🎉 Perfect! All correct!', 'success');
+    launchConfetti();
+    setTimeout(() => startLevel(2), 2000);
+  } else {
+    playSound('wrong');
+    showToast(`${correct}/${total} correct! Try again!`, 'error');
+  }
+}
+
+function resetLevel1() { buildLevel1(); showToast('Cards reshuffled!', 'info'); }
+
+// ===========================
+// LEVEL 2 — LAB SIM
+// ===========================
+function buildLevel2() {
+  l2SlotA = null; l2SlotB = null;
+  l2ReactionIndex = 0;
+  loadNextReaction();
+}
+
+function loadNextReaction() {
+  if (l2ReactionIndex >= L2_REACTIONS.length) {
+    showToast('All reactions complete! Great job!', 'success');
+    launchConfetti();
+    const pts = GAME_CONFIG.points.l2 * L2_REACTIONS.length;
+    addScore(pts); gameState.levelScores.l2 = pts;
+    gameState.levelStars.l2 = 3; saveProgress();
+    setTimeout(() => startLevel(3), 1500);
+    return;
+  }
+
+  l2SlotA = null; l2SlotB = null;
+  const rxn = L2_REACTIONS[l2ReactionIndex];
+  document.getElementById('chamber-a').innerHTML = '<span style="color:var(--text-secondary)">Drop Substance A here</span>';
+  document.getElementById('chamber-b').innerHTML = '<span style="color:var(--text-secondary)">Drop Substance B here</span>';
+  document.getElementById('reaction-anim-area').innerHTML = '';
+  document.getElementById('react-btn').disabled = true;
+  document.getElementById('l2-question').style.display = 'none';
+
+  const sub = document.getElementById('l2-substances');
+  sub.innerHTML = '';
+  [
+    { label: rxn.a, slot: 'A', color: rxn.aColor },
+    { label: rxn.b, slot: 'B', color: rxn.bColor }
+  ].forEach(s => {
+    const el = document.createElement('div');
+    el.className = 'substance-card drag-card';
+    el.dataset.slot = s.slot;
+    el.dataset.label = s.label;
+    el.textContent = s.label;
+    el.style.borderColor = 'rgba(191,95,255,0.4)';
+    el.draggable = true;
+    el.addEventListener('dragstart', e => { e.dataTransfer.setData('slot', s.slot); e.dataTransfer.setData('label', s.label); el.classList.add('dragging'); });
+    el.addEventListener('dragend', () => el.classList.remove('dragging'));
+    sub.appendChild(el);
+  });
+
+  document.getElementById('l2-progress').style.width = `${(l2ReactionIndex / L2_REACTIONS.length) * 100}%`;
+  l2CurrentReaction = rxn;
+}
+
+function dropToChember(e) {
+  e.preventDefault();
+  document.getElementById('reaction-chamber').classList.remove('drag-over');
+  const slot = e.dataTransfer.getData('slot');
+  const label = e.dataTransfer.getData('label');
+  if (!slot || !label) return;
+
+  const el = document.getElementById(`chamber-${slot.toLowerCase()}`);
+  el.innerHTML = `<span style="color:var(--text-primary);font-weight:700">${label}</span>`;
+
+  if (slot === 'A') l2SlotA = label;
+  else l2SlotB = label;
+
+  if (l2SlotA && l2SlotB) document.getElementById('react-btn').disabled = false;
+}
+
+function triggerReaction() {
+  const rxn = l2CurrentReaction;
+  const area = document.getElementById('reaction-anim-area');
+  area.innerHTML = `<div class="reaction-anim">${rxn.emoji}`;
+
+  // Bubble animation
+  for (let i = 0; i < 8; i++) {
+    const b = document.createElement('div');
+    b.className = 'bubble-anim';
+    b.style.cssText = `animation-delay:${i * 0.1}s; background: ${['#00f5ff','#39ff14','#ffd700','#bf5fff'][i%4]}`;
+    area.querySelector('.reaction-anim').appendChild(b);
+  }
+
+  setTimeout(() => {
+    area.innerHTML = `<p style="color:var(--accent-green);font-weight:700;margin-top:8px;font-size:0.95rem;">${rxn.result}</p>`;
+    showL2Question(rxn);
+    playSound('correct');
+  }, 1200);
+}
+
+function showL2Question(rxn) {
+  document.getElementById('l2-question').style.display = 'block';
+  document.getElementById('l2-q-text').textContent = 'What indicator was observed in this reaction?';
+  const choices = document.getElementById('l2-choices');
+  choices.innerHTML = '';
+  shuffle(rxn.choices).forEach(c => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    btn.textContent = c;
+    btn.onclick = () => {
+      document.querySelectorAll('#l2-choices .choice-btn').forEach(b => b.disabled = true);
+      if (c === rxn.indicator) {
+        btn.classList.add('correct-ans');
+        playSound('correct');
+        showToast('✅ Correct!', 'success');
+        addScore(GAME_CONFIG.points.l2);
+        setTimeout(() => { l2ReactionIndex++; loadNextReaction(); }, 1500);
+      } else {
+        btn.classList.add('wrong-ans');
+        document.querySelectorAll('#l2-choices .choice-btn').forEach(b => {
+          if (b.textContent === rxn.indicator) b.classList.add('correct-ans');
+        });
+        playSound('wrong');
+        showToast('❌ Not quite! See the correct answer.', 'error');
+        setTimeout(() => { l2ReactionIndex++; loadNextReaction(); }, 2000);
+      }
+    };
+    choices.appendChild(btn);
+  });
+}
+
+function resetLevel2() { buildLevel2(); }
+
+// ===========================
+// LEVEL 3 — GROUPING
+// ===========================
+let l3Assignments = {}; // itemId -> groupName
+
+function buildLevel3() {
+  l3Assignments = {};
+  const items = shuffle(L3_ITEMS);
+  const bank = document.getElementById('l3-item-bank');
+  bank.innerHTML = '';
+  items.forEach((item, i) => {
+    const el = document.createElement('div');
+    el.className = 'drag-card';
+    el.id = `l3item-${i}`;
+    el.dataset.answer = item.answer;
+    el.dataset.hint = item.hint;
+    el.textContent = item.text;
+    el.draggable = true;
+    el.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', el.id); el.classList.add('dragging'); });
+    el.addEventListener('dragend', () => el.classList.remove('dragging'));
+    bank.appendChild(el);
+  });
+
+  const groupsEl = document.getElementById('l3-groups');
+  groupsEl.innerHTML = '';
+  L3_GROUPS.forEach(grp => {
+    const div = document.createElement('div');
+    div.className = 'l3-group drop-zone';
+    div.dataset.grp = grp.name;
+    div.style.borderColor = grp.color + '55';
+
+    const title = document.createElement('div');
+    title.className = 'l3-group-title';
+    title.style.color = grp.color;
+    title.innerHTML = `${grp.emoji} ${grp.name}`;
+
+    const container = document.createElement('div');
+    container.className = 'l3-items-container';
+
+    div.appendChild(title);
+    div.appendChild(container);
+
+    div.addEventListener('dragover', e => { e.preventDefault(); div.classList.add('drag-over'); });
+    div.addEventListener('dragleave', () => div.classList.remove('drag-over'));
+    div.addEventListener('drop', e => {
+      e.preventDefault(); div.classList.remove('drag-over');
+      const id = e.dataTransfer.getData('text/plain');
+      const card = document.getElementById(id);
+      if (!card) return;
+      container.appendChild(card);
+      l3Assignments[id] = grp.name;
+      updateL3Progress();
+    });
+
+    groupsEl.appendChild(div);
+  });
+  document.getElementById('l3-progress').style.width = '0%';
+}
+
+function updateL3Progress() {
+  const placed = Object.keys(l3Assignments).length;
+  const total = L3_ITEMS.length;
+  document.getElementById('l3-progress').style.width = `${(placed/total)*100}%`;
+}
+
+function checkLevel3() {
+  let correct = 0, total = 0;
+  document.querySelectorAll('[id^="l3item-"]').forEach(card => {
+    const assigned = l3Assignments[card.id];
+    if (!assigned) return;
+    total++;
+    if (assigned === card.dataset.answer) { correct++; card.classList.add('correct'); card.classList.remove('incorrect'); }
+    else { card.classList.add('incorrect'); card.classList.remove('correct'); }
+  });
+
+  if (total === 0) { showToast('Drag some items first!', 'info'); return; }
+
+  const pts = correct * GAME_CONFIG.points.l3;
+  addScore(pts); gameState.levelScores.l3 = pts;
+  const stars = correct >= L3_ITEMS.length ? 3 : correct >= L3_ITEMS.length * 0.7 ? 2 : 1;
+  gameState.levelStars.l3 = Math.max(gameState.levelStars.l3 || 0, stars);
+  saveProgress();
+
+  if (correct === L3_ITEMS.length) {
+    playSound('complete'); launchConfetti();
+    showToast('🎉 All items sorted correctly!', 'success');
+    setTimeout(() => startLevel(4), 2000);
+  } else {
+    playSound('wrong');
+    showToast(`${correct}/${total} correct! Check highlighted items.`, 'error');
+  }
+}
+
+function resetLevel3() { buildLevel3(); showToast('Items reshuffled!', 'info'); }
+
+// ===========================
+// LEVEL 4 — TIMER PUZZLE
+// ===========================
+function buildLevel4() {
+  l4Questions = shuffle(L4_QUESTIONS);
+  l4CurrentQ = 0;
+  timerMode = gameState.timerEnabled;
+  document.getElementById('timer-mode-btn').textContent = timerMode ? '⏰ No Timer' : '⏰ Use Timer';
+  renderL4Question();
+  if (timerMode) startTimer();
+  else { document.getElementById('timer-display').textContent = '∞'; document.getElementById('timer-display').className = 'timer-display safe'; }
+  document.getElementById('l4-progress').style.width = '0%';
+}
+
+function renderL4Question() {
+  if (l4CurrentQ >= l4Questions.length) {
+    completeLevel4();
+    return;
+  }
+  const q = l4Questions[l4CurrentQ];
+  const area = document.getElementById('l4-question-area');
+  area.innerHTML = `
+    <div class="l4-question-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <span class="badge badge-cyan">Q ${l4CurrentQ + 1} / ${l4Questions.length}</span>
+        <span style="color:var(--text-secondary);font-size:0.8rem;">${GAME_CONFIG.points.l4} pts</span>
+      </div>
+      <div class="l4-q-text">${q.q}</div>
+      <div class="l4-choices" id="l4-choices"></div>
+    </div>`;
+
+  const choices = document.getElementById('l4-choices');
+  l4StartTime = Date.now();
+  shuffle(q.choices).forEach(c => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    btn.textContent = c;
+    btn.onclick = () => answerL4(c, q, btn);
+    choices.appendChild(btn);
+  });
+
+  document.getElementById('l4-progress').style.width = `${(l4CurrentQ / l4Questions.length) * 100}%`;
+}
+
+function answerL4(choice, q, btn) {
+  document.querySelectorAll('#l4-choices .choice-btn').forEach(b => b.disabled = true);
+  const elapsed = (Date.now() - l4StartTime) / 1000;
+  const fast = elapsed < 5;
+
+  if (choice === q.answer) {
+    btn.classList.add('correct-ans');
+    const bonus = fast && timerMode ? GAME_CONFIG.speedBonus : 0;
+    addScore(GAME_CONFIG.points.l4 + bonus);
+    playSound('correct');
+    showToast(bonus > 0 ? `✅ Correct! +${GAME_CONFIG.points.l4 + bonus} (speed bonus!)` : '✅ Correct!', 'success');
+  } else {
+    btn.classList.add('wrong-ans');
+    document.querySelectorAll('#l4-choices .choice-btn').forEach(b => { if (b.textContent === q.answer) b.classList.add('correct-ans'); });
+    playSound('wrong');
+    showToast('❌ Wrong! Moving on...', 'error');
+  }
+
+  setTimeout(() => {
+    l4CurrentQ++;
+    renderL4Question();
+  }, 1500);
+}
+
+function completeLevel4() {
+  stopTimer();
+  const stars = 3;
+  gameState.levelStars.l4 = Math.max(gameState.levelStars.l4 || 0, stars);
+  saveProgress();
+  showToast('⏱️ Level 4 Complete!', 'success');
+  launchConfetti();
+  setTimeout(() => startLevel(5), 1500);
+}
+
+function startTimer() {
+  stopTimer();
+  timerSecondsLeft = gameState.timerDuration;
+  timerPaused = false;
+  updateTimerDisplay();
+  timerInterval = setInterval(() => {
+    if (timerPaused) return;
+    timerSecondsLeft--;
+    updateTimerDisplay();
+    if (timerSecondsLeft <= 0) {
+      stopTimer();
+      showToast('⏱️ Time\'s up! Auto-submitting...', 'error');
+      completeLevel4();
+    }
+  }, 1000);
+}
+
+function stopTimer() { clearInterval(timerInterval); }
+
+function updateTimerDisplay() {
+  const m = Math.floor(timerSecondsLeft / 60).toString().padStart(2, '0');
+  const s = (timerSecondsLeft % 60).toString().padStart(2, '0');
+  const el = document.getElementById('timer-display');
+  el.textContent = `${m}:${s}`;
+  el.className = 'timer-display ' + (timerSecondsLeft <= 10 ? 'warning' : 'safe');
+}
+
+function pauseTimer() {
+  timerPaused = !timerPaused;
+  document.getElementById('pause-btn').textContent = timerPaused ? '▶ Resume' : '⏸ Pause';
+}
+
+function restartLevel4() { buildLevel4(); }
+
+function toggleTimerMode() {
+  timerMode = !timerMode;
+  document.getElementById('timer-mode-btn').textContent = timerMode ? '⏰ No Timer' : '⏰ Use Timer';
+  if (timerMode) {
+    startTimer();
+  } else {
+    stopTimer();
+    document.getElementById('timer-display').textContent = '∞';
+    document.getElementById('timer-display').className = 'timer-display safe';
+  }
+}
+
+// ===========================
+// LEVEL 5 — ESCAPE ROOM
+// ===========================
+function buildLevel5() {
+  l5Solved = new Array(L5_CLUES.length).fill(false);
+  updateLockDisplay();
+  document.getElementById('l5-progress').style.width = '0%';
+
+  const grid = document.getElementById('escape-clues');
+  grid.innerHTML = '';
+  L5_CLUES.forEach((clue, i) => {
+    const el = document.createElement('div');
+    el.className = 'escape-clue';
+    el.style.borderColor = clue.color + '55';
+    el.id = `clue-${i}`;
+    el.innerHTML = `
+      <div class="clue-icon">${clue.icon}</div>
+      <div class="clue-title" style="color:${clue.color}">${clue.title}</div>
+      <div class="clue-desc">${clue.desc}</div>
+      <div style="margin-top:12px;">
+        <span class="badge" style="background:${clue.color}22;color:${clue.color};border-color:${clue.color}44">
+          ${l5Solved[i] ? '✅ SOLVED' : '🔒 UNSOLVED'}
+        </span>
+      </div>`;
+    el.onclick = () => openClue(i);
+    grid.appendChild(el);
+  });
+}
+
+function openClue(i) {
+  if (l5Solved[i]) { showToast('Already solved!', 'info'); return; }
+  const clue = L5_CLUES[i];
+  l5CurrentClue = i;
+
+  document.getElementById('clue-modal-title').textContent = `${clue.icon} ${clue.title}`;
+  const body = document.getElementById('clue-modal-body');
+  const actions = document.getElementById('clue-modal-actions');
+
+  body.innerHTML = `<p style="color:var(--text-secondary);margin-bottom:16px;">${clue.desc}</p>
+    <div class="l4-question-card">
+      <div class="l4-q-text">${clue.question}</div>
+      <div class="l4-choices" id="clue-choices"></div>
+    </div>`;
+  actions.innerHTML = '';
+
+  const choices = document.getElementById('clue-choices');
+  shuffle(clue.choices).forEach(c => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    btn.textContent = c;
+    btn.onclick = () => {
+      document.querySelectorAll('#clue-choices .choice-btn').forEach(b => b.disabled = true);
+      if (c === clue.answer) {
+        btn.classList.add('correct-ans');
+        playSound('correct');
+        l5Solved[i] = true;
+        updateLockDisplay();
+        updateClueCard(i);
+        addScore(30);
+        const allSolved = l5Solved.every(v => v);
+        if (allSolved) {
+          setTimeout(() => { closeModal('clue-modal'); showCompletionCert(); }, 800);
+        } else {
+          setTimeout(() => closeModal('clue-modal'), 1000);
+        }
+      } else {
+        btn.classList.add('wrong-ans');
+        document.querySelectorAll('#clue-choices .choice-btn').forEach(b => { if (b.textContent === clue.answer) b.classList.add('correct-ans'); });
+        playSound('wrong');
+      }
+    };
+    choices.appendChild(btn);
+  });
+
+  openModal('clue-modal');
+}
+
+function updateLockDisplay() {
+  const solved = l5Solved.filter(Boolean).length;
+  document.getElementById('l5-progress').style.width = `${(solved / L5_CLUES.length) * 100}%`;
+  L5_CLUES.forEach((clue, i) => {
+    const el = document.getElementById(`ld${i}`);
+    if (!el) return;
+    if (l5Solved[i]) {
+      el.textContent = clue.digit;
+      el.classList.add('filled');
+    }
+  });
+}
+
+function updateClueCard(i) {
+  const el = document.getElementById(`clue-${i}`);
+  if (!el) return;
+  el.classList.add('solved');
+  el.querySelector('.badge').innerHTML = '✅ SOLVED';
+}
+
+function resetLevel5() { buildLevel5(); }
+
+// ===========================
+// COMPLETION CERTIFICATE
+// ===========================
+function showCompletionCert() {
+  playSound('complete');
+  launchConfetti();
+  gameState.levelStars.l5 = 3;
+  saveProgress();
+
+  const totalStars = Object.values(gameState.levelStars).reduce((a, b) => a + b, 0);
+  const maxStars = 15;
+  const starRating = Math.round((totalStars / maxStars) * 3);
+
+  document.getElementById('cert-stars').textContent = '⭐'.repeat(Math.min(starRating, 3)) + '☆'.repeat(Math.max(0, 3 - starRating));
+  document.getElementById('cert-score').textContent = gameState.score;
+
+  const breakdown = document.getElementById('cert-breakdown');
+  breakdown.innerHTML = ['l1', 'l2', 'l3', 'l4', 'l5'].map((lv, i) => `
+    <div class="cert-item">
+      <div class="cert-label">Level ${i + 1}</div>
+      <div class="cert-value">${gameState.levelScores[lv] || 0} pts  ${'★'.repeat(gameState.levelStars[lv] || 0)}</div>
+    </div>`).join('');
+
+  openModal('certificate-modal');
+}
+
+function playAgain() {
+  closeModal('certificate-modal');
+  gameState.score = 0; gameState.levelScores = {}; gameState.levelStars = {};
+  saveProgress(); goHome();
+}
+
+function printCert() { window.print(); }
+
+// ===========================
+// CONFETTI
+// ===========================
+function launchConfetti() {
+  const canvas = document.getElementById('confetti-canvas');
+  const ctx = canvas.getContext('2d');
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+
+  const pieces = Array.from({ length: 120 }, () => ({
+    x: Math.random() * canvas.width,
+    y: -20,
+    w: Math.random() * 10 + 5,
+    h: Math.random() * 6 + 3,
+    color: ['#00f5ff','#39ff14','#ffd700','#ff6b35','#bf5fff','#ff3366'][Math.floor(Math.random()*6)],
+    vx: (Math.random() - 0.5) * 4,
+    vy: Math.random() * 4 + 2,
+    angle: Math.random() * 360,
+    av: (Math.random() - 0.5) * 5
+  }));
+
+  let frame = 0;
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    pieces.forEach(p => {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.angle * Math.PI / 180);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.w/2, -p.h/2, p.w, p.h);
+      ctx.restore();
+      p.x += p.vx; p.y += p.vy; p.angle += p.av; p.vy += 0.05;
+    });
+    frame++;
+    if (frame < 200) requestAnimationFrame(draw);
+    else ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+  draw();
+}
+
+// ===========================
+// HINTS
+// ===========================
+function showHint() {
+  if (gameState.hintsLeft <= 0) { showToast('No hints left!', 'error'); return; }
+  gameState.hintsLeft--;
+  document.getElementById('hint-count').textContent = gameState.hintsLeft;
+
+  let hint = 'No hint available for this level right now.';
+
+  if (gameState.currentLevel === 1) {
+    const cards = document.querySelectorAll('#l1-source-grid .drag-card');
+    if (cards.length > 0) hint = cards[0].dataset.hint || hint;
+  } else if (gameState.currentLevel === 3) {
+    const cards = document.querySelectorAll('#l3-item-bank .drag-card');
+    if (cards.length > 0) hint = cards[0].dataset.hint || hint;
+  } else if (gameState.currentLevel === 4) {
+    const q = l4Questions[l4CurrentQ];
+    if (q) hint = q.hint;
+  } else if (gameState.currentLevel === 5 && l5CurrentClue !== null) {
+    hint = L5_CLUES[l5CurrentClue]?.hint || hint;
+  }
+
+  document.getElementById('hint-text').textContent = hint;
+  openModal('hint-modal');
+}
+
+// ===========================
+// TEACHER SETTINGS
+// ===========================
+function applyTeacherSettings() {
+  const dur = parseInt(document.getElementById('ts-timer').value);
+  gameState.timerDuration = isNaN(dur) ? 30 : dur;
+  GAME_CONFIG.points.l1 = parseInt(document.getElementById('ts-pts-l1').value) || 10;
+  GAME_CONFIG.points.l2 = parseInt(document.getElementById('ts-pts-l2').value) || 20;
+  GAME_CONFIG.points.l3 = parseInt(document.getElementById('ts-pts-l3').value) || 15;
+  GAME_CONFIG.points.l4 = parseInt(document.getElementById('ts-pts-l4').value) || 25;
+  GAME_CONFIG.speedBonus = parseInt(document.getElementById('ts-bonus').value) || 5;
+  GAME_CONFIG.hintsAllowed = parseInt(document.getElementById('ts-hints').value) || 3;
+  closeModal('teacher-panel');
+  showToast('✅ Settings applied!', 'success');
+}
+
+function toggleTeacherTimer() {
+  const btn = document.getElementById('ts-timer-toggle');
+  btn.classList.toggle('on');
+  gameState.timerEnabled = btn.classList.contains('on');
+}
+
+function toggleTeacherSound() {
+  const btn = document.getElementById('ts-sound-toggle');
+  btn.classList.toggle('on');
+  gameState.soundEnabled = btn.classList.contains('on');
+}
+
+// ===========================
+// GLOBAL TOGGLES
+// ===========================
+function toggleDark() {
+  gameState.darkMode = !gameState.darkMode;
+  document.documentElement.style.setProperty('--bg-primary', gameState.darkMode ? '#0a0e1a' : '#f0f4ff');
+  document.documentElement.style.setProperty('--bg-card', gameState.darkMode ? '#141e35' : '#ffffff');
+  document.documentElement.style.setProperty('--text-primary', gameState.darkMode ? '#e8f4fd' : '#1a2545');
+}
+
+function toggleSound() {
+  gameState.soundEnabled = !gameState.soundEnabled;
+  document.getElementById('sound-btn').textContent = gameState.soundEnabled ? '🔊' : '🔇';
+}
+
+function toggleFullscreen() {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+  else document.exitFullscreen?.();
+}
+
+// ===========================
+// STUDENT GROUPER
+// ===========================
+let lastGroups = [];
+
+function randomizeGroups() {
+  const names = document.getElementById('grouper-names').value
+    .split('\n').map(n => n.trim()).filter(n => n);
+  const count = parseInt(document.getElementById('group-count').value) || 2;
+
+  if (names.length < 2) { showToast('Enter at least 2 names!', 'error'); return; }
+
+  const shuffled = shuffle(names);
+  const groups = Array.from({ length: count }, () => []);
+  shuffled.forEach((name, i) => groups[i % count].push(name));
+  lastGroups = groups;
+
+  const res = document.getElementById('grouper-results');
+  res.innerHTML = groups.map((g, i) => `
+    <div class="group-result">
+      <div class="group-result-title">GROUP ${i + 1}</div>
+      ${g.map(m => `<div class="group-result-member">${m}</div>`).join('')}
+    </div>`).join('');
+  showToast('Groups randomized!', 'success');
+}
+
+function copyGroups() {
+  if (!lastGroups.length) { showToast('Generate groups first!', 'error'); return; }
+  const text = lastGroups.map((g, i) => `Group ${i + 1}: ${g.join(', ')}`).join('\n');
+  navigator.clipboard.writeText(text).then(() => showToast('📋 Copied!', 'success')).catch(() => showToast('Copy failed', 'error'));
+}
+
+// ===========================
+// PARTICLES
+// ===========================
+function createParticles() {
+  const container = document.getElementById('particles');
+  const colors = ['#00f5ff', '#39ff14', '#ffd700', '#bf5fff', '#ff6b35'];
+  for (let i = 0; i < 20; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    const size = Math.random() * 6 + 3;
+    p.style.cssText = `
+      width: ${size}px; height: ${size}px;
+      left: ${Math.random() * 100}%;
+      background: ${colors[i % colors.length]};
+      animation-duration: ${Math.random() * 15 + 10}s;
+      animation-delay: ${Math.random() * 10}s;
+    `;
+    container.appendChild(p);
+  }
+}
+
+// ===========================
+// INIT
+// ===========================
+function init() {
+  loadProgress();
+  createParticles();
+  document.getElementById('score-val').textContent = gameState.score;
+  document.getElementById('hint-btn').style.display = 'none';
+
+  // Keyboard nav
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      document.querySelectorAll('.modal-overlay.open').forEach(m => m.classList.remove('open'));
+    }
+  });
+
+  // Close modals on backdrop click
+  document.querySelectorAll('.modal-overlay').forEach(m => {
+    m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
+  });
+}
+
+init();
+</script>
+</body>
+</html>
